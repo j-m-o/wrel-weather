@@ -20,6 +20,8 @@ export interface Region {
   };
   history: { week: string; condition: Condition }[];
   trend: { direction: "worsening" | "improving" | "steady"; weeks: number; text: string };
+  /** How often this region's warnings came true, from the Weather Report's calibration (forecast --track). */
+  track?: Partial<Record<"heat" | "fog" | "snow" | "wind", { hit: number; warned: number }>>;
 }
 export interface WeatherReport {
   subject: string;
@@ -91,6 +93,18 @@ function trendLine(r: Region): string {
   return "";
 }
 
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const TRACKED = { heat: "Heat warnings", fog: "Fog advisories", snow: "Freeze advisories", wind: "Wind advisories" } as const;
+
+/** " Heat warnings here have come true two times in three." Only for the condition being read, and only once it has a record. */
+export function trackLine(r: Region): string {
+  if (!(r.condition in TRACKED)) return "";
+  const t = r.track?.[r.condition as keyof typeof TRACKED];
+  if (!t || t.warned < 2) return "";
+  const say = (n: number) => WORDS[n] ?? String(n);
+  return ` ${TRACKED[r.condition as keyof typeof TRACKED]} here have come true ${say(t.hit)} time${t.hit === 1 ? "" : "s"} in ${say(t.warned)}.`;
+}
+
 function warning(r: Region): string {
   const x = r.readings;
   const name = spoken(r.id);
@@ -146,10 +160,10 @@ export function script(report: WeatherReport): Segment[] {
       + `${plural(advisories, "advisory", "advisories")} and ${plural(fair, "region")} of fair weather.`,
   }];
   for (const r of report.regions.filter((x) => x.level === "warning").sort(bySeverity)) {
-    segs.push({ id: r.id, kind: "warning", regions: [r.id], text: warning(r), chime: r.condition === "storm" });
+    segs.push({ id: r.id, kind: "warning", regions: [r.id], text: warning(r) + trackLine(r), chime: r.condition === "storm" });
   }
   for (const r of report.regions.filter((x) => x.level === "advisory").sort(bySeverity)) {
-    segs.push({ id: r.id, kind: "advisory", regions: [r.id], text: advisory(r), chime: false });
+    segs.push({ id: r.id, kind: "advisory", regions: [r.id], text: advisory(r) + trackLine(r), chime: false });
   }
   const sunny = report.regions.filter((x) => x.condition === "sunny").map((x) => x.id).sort();
   const partly = report.regions.filter((x) => x.condition === "partly").map((x) => x.id).sort();

@@ -54,6 +54,18 @@ function trendLine(r) {
         return ` Conditions there have been improving for ${plural(r.trend.weeks, "week")}.`;
     return "";
 }
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const TRACKED = { heat: "Heat warnings", fog: "Fog advisories", snow: "Freeze advisories", wind: "Wind advisories" };
+/** " Heat warnings here have come true two times in three." Only for the condition being read, and only once it has a record. */
+export function trackLine(r) {
+    if (!(r.condition in TRACKED))
+        return "";
+    const t = r.track?.[r.condition];
+    if (!t || t.warned < 2)
+        return "";
+    const say = (n) => WORDS[n] ?? String(n);
+    return ` ${TRACKED[r.condition]} here have come true ${say(t.hit)} time${t.hit === 1 ? "" : "s"} in ${say(t.warned)}.`;
+}
 function warning(r) {
     const x = r.readings;
     const name = spoken(r.id);
@@ -106,10 +118,10 @@ export function script(report) {
                 + `${plural(advisories, "advisory", "advisories")} and ${plural(fair, "region")} of fair weather.`,
         }];
     for (const r of report.regions.filter((x) => x.level === "warning").sort(bySeverity)) {
-        segs.push({ id: r.id, kind: "warning", regions: [r.id], text: warning(r), chime: r.condition === "storm" });
+        segs.push({ id: r.id, kind: "warning", regions: [r.id], text: warning(r) + trackLine(r), chime: r.condition === "storm" });
     }
     for (const r of report.regions.filter((x) => x.level === "advisory").sort(bySeverity)) {
-        segs.push({ id: r.id, kind: "advisory", regions: [r.id], text: advisory(r), chime: false });
+        segs.push({ id: r.id, kind: "advisory", regions: [r.id], text: advisory(r) + trackLine(r), chime: false });
     }
     const sunny = report.regions.filter((x) => x.condition === "sunny").map((x) => x.id).sort();
     const partly = report.regions.filter((x) => x.condition === "partly").map((x) => x.id).sort();

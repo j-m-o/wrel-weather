@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { RATE, build, decodeWav, encodeWav, loadWav, peakOf, splitRead, writeWav } from "../src/audio.ts";
 import { DEMO_REPORT, THEME, main } from "../src/cli.ts";
-import { checkReport, cueSheet, list, readText, script, spokenDate, spokenId, type Segment, type WeatherReport } from "../src/forecast.ts";
+import { checkReport, cueSheet, list, readText, script, spokenDate, spokenId, trackLine, type Segment, type WeatherReport } from "../src/forecast.ts";
 import { page } from "../src/player.ts";
 
 const report = (): WeatherReport => JSON.parse(readFileSync(DEMO_REPORT, "utf8"));
@@ -160,5 +160,25 @@ describe("hygiene", () => {
   it("never touches the network", () => {
     const src = join(import.meta.dirname, "..", "src");
     for (const f of readdirSync(src)) assert.doesNotMatch(readFileSync(join(src, f), "utf8"), /\bfetch\(|node:https?|node:net\b/, f);
+  });
+});
+
+describe("track records on the air", () => {
+  it("reads a warning's track record when the report carries one", () => {
+    const r = report();
+    const checkout = r.regions.find((x) => x.id === "recommend")!;
+    checkout.track = { heat: { hit: 2, warned: 3 } };
+    const seg = script(r).find((s) => s.id === "recommend")!;
+    assert.match(seg.text, /Heat warnings here have come true two times in three\.$/);
+  });
+  it("says nothing without a record, or with fewer than two warnings", () => {
+    const r = report();
+    assert.ok(!script(r).some((s) => /come true/.test(s.text)));
+    const one = { ...r.regions.find((x) => x.id === "recommend")!, track: { heat: { hit: 1, warned: 1 } } };
+    assert.equal(trackLine(one), "");
+  });
+  it("only reads the record for the condition on the air", () => {
+    const fog = { ...report().regions.find((x) => x.condition === "fog")!, track: { heat: { hit: 3, warned: 4 } } };
+    assert.equal(trackLine(fog), "");
   });
 });
