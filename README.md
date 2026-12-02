@@ -12,6 +12,8 @@ The six o'clock codebase forecast: the [Codebase Weather Report](https://github.
   <img src="docs/wrel-weather.png" width="860" alt="WREL Weather: a purple cathedral radio, the honeycomb weather map with checkout glowing gold and the storm warning for checkout on the air">
 </p>
 
+<p align="center"><b><a href="https://j-m-o.github.io/wrel-weather/demo/player.html">Tune in</a></b>: the live player, with the map lighting up as Clyde reads</p>
+
 
 
 https://github.com/user-attachments/assets/982bc55b-29d8-45ba-8561-4115e85db476
